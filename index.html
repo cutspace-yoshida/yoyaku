@@ -761,6 +761,7 @@ function getReservations() {
 }
 function saveReservation(r) {
   const list = getReservations();
+  r._mine = true; // ★v3.62: この端末で本人が申し込んだ予約の目印
   list.push(r);
   localStorage.setItem("yoshida_reservations", JSON.stringify(list));
 }
@@ -1949,24 +1950,23 @@ function normalizeTime(t) {
 }
 
 function syncReservationsFromGAS(callback) {
+  // ★v3.62: 他のお客様の氏名・電話を受け取らない公開用API(getAvailability)に変更
+  //   この端末で本人が申し込んだ予約(_mine)だけ残し、それ以外は日時と状態だけ保持する
+  let local = [];
+  try { local = JSON.parse(localStorage.getItem("yoshida_reservations") || "[]"); } catch(e) {}
+  const mine = local.filter(r => r && r._mine);
+  // 以前の版で保存された他人の個人情報を、通信結果に関係なく端末から消す
+  localStorage.setItem("yoshida_reservations", JSON.stringify(mine));
   if (!SHOP_CONFIG.gasUrl) { if (callback) callback(); return; }
-  fetch(SHOP_CONFIG.gasUrl + "?action=allReservations")
+  fetch(SHOP_CONFIG.gasUrl + "?action=getAvailability")
     .then(r => r.json())
     .then(data => {
-      if (!Array.isArray(data)) { if (callback) callback(); return; }
-      // GASの全予約データでlocalStorageを再構築
-      // ★ 時間を HH:MM に正規化（"8:00"→"08:00"）してスロットと一致させる
-      const rebuilt = data.map(r => ({
-        name:        r.name        || "",
-        phone:       r.phone       || "",
-        date:        r.date        || "",
-        time:        normalizeTime(r.time),
-        menu:        r.menu        || "",
-        note:        r.note        || "",
-        submittedAt: r.submittedAt || "",
-        status:      r.status      || "未受付"
+      if (!data || data.status !== "ok" || !Array.isArray(data.reservations)) { if (callback) callback(); return; }
+      const slots = data.reservations.map(r => ({
+        name: "", phone: "", date: r.date || "", time: normalizeTime(r.time),
+        menu: "", note: "", submittedAt: "", status: r.status || "未受付"
       }));
-      localStorage.setItem("yoshida_reservations", JSON.stringify(rebuilt));
+      localStorage.setItem("yoshida_reservations", JSON.stringify(mine.concat(slots)));
       if (callback) callback();
     })
     .catch(e => {
