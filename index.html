@@ -612,14 +612,14 @@
   <span style="font-size:0.7rem;">ご不明な点はお電話にてお問い合わせください</span><br>
   <a href="tel:0298874213" data-shop-tel="text" style="font-size:0.88rem; color:var(--accent); font-weight:700; letter-spacing:1px; text-decoration:none;">📞 029-887-4213</a><br>
   <button onclick="showAdminPage()" style="margin-top:10px; background:rgba(255,255,255,0.1); border:1px solid rgba(255,255,255,0.2); color:rgba(255,255,255,0.4); border-radius:20px; padding:4px 14px; font-size:0.68rem; cursor:pointer; font-family:inherit;">🔐 管理</button><br>
-  <span style="font-size:0.6rem; color:rgba(255,255,255,0.2); margin-top:6px; display:inline-block; letter-spacing:0.5px;">v3.62</span>
+  <span style="font-size:0.6rem; color:rgba(255,255,255,0.2); margin-top:6px; display:inline-block; letter-spacing:0.5px;">v3.63</span>
 </footer>
 
 <script>
 // ============================================================
 // ★ お店設定（ここを変更してください）
 // ============================================================
-// バージョン: v3.61
+// バージョン: v3.63
 // 営業時間設定キャッシュ
 let _timeSlotsCache = {};  // { 'default': [...], '2026-06-01': [...] }
 let _timeSlotsCacheLoaded = false;
@@ -1247,12 +1247,14 @@ async function submitReservation() {
   const note  = document.getElementById("guestNote").value.trim();
   const submittedAt = new Date().toLocaleString("ja-JP");
 
-  const reservation = { name, phone, date, time: selectedTime, menu: selectedMenu, note, submittedAt, status: "未受付" };
+  // ★v3.63: 予約番号（6桁・GASと同じ文字種 I L O 0 1 を除く）を発行
+  const code = generateReservationCode();
+  const reservation = { name, phone, date, time: selectedTime, menu: selectedMenu, note, submittedAt, status: "未受付", code };
 
   // ★ GAS送信（URLが設定されている場合）
   if (SHOP_CONFIG.gasUrl) {
     try {
-      const params = new URLSearchParams({ name, phone, date, time: selectedTime, menu: selectedMenu, note, submittedAt });
+      const params = new URLSearchParams({ name, phone, date, time: selectedTime, menu: selectedMenu, note, submittedAt, code });
       await fetch(SHOP_CONFIG.gasUrl, { method: "POST", body: params });
     } catch(e) { console.warn("GAS送信エラー:", e); }
   }
@@ -1264,13 +1266,24 @@ async function submitReservation() {
   saveLastBooking(selectedMenu, name, phone);
 
   loading.style.display = "none";
-  showComplete(name, date);
+  showComplete(name, date, code);
 }
 
 // ============================================================
 // 完了画面
 // ============================================================
-function showComplete(name, date) {
+function generateReservationCode() {
+  const A = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+  const buf = new Uint8Array(16);
+  let c = "";
+  while (c.length < 6) {
+    crypto.getRandomValues(buf);
+    for (let i = 0; i < buf.length && c.length < 6; i++) if (buf[i] < 248) c += A.charAt(buf[i] % 31);
+  }
+  return c;
+}
+
+function showComplete(name, date, code) {
   const dateObj = new Date(date);
   const dow = ["日","月","火","水","木","金","土"][dateObj.getDay()];
   const dateStr = `${date.replace(/-/g,"/")} (${dow})`;
@@ -1282,6 +1295,9 @@ function showComplete(name, date) {
     <div class="complete-card-value">${dateStr} ${selectedTime}</div>
     <div class="complete-card-label">メニュー</div>
     <div class="complete-card-value">${selectedMenu}</div>
+    ${code ? `<div class="complete-card-label">予約番号</div>
+    <div class="complete-card-value" style="font-size:1.4rem; letter-spacing:3px; font-weight:700;">${code}</div>
+    <div style="font-size:0.75rem; color:#888; margin-top:4px;">※キャンセル・変更時に必要です。スクリーンショット等で保存してください。</div>` : ""}
   `;
 
   // キャンセル用インデックスを記録（最後に追加されたもの）
