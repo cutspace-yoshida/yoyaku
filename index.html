@@ -393,8 +393,10 @@
       ・<span style="font-weight:bold;">前日までのキャンセル</span>は、このページ下部の「ご予約のキャンセル」より、ご予約時にご入力いただいた<span style="font-weight:bold;">電話番号で検索</span>してお手続きいただけます
     </div>
 
-    <div class="card">
+        <div class="card">
       <div class="card-title"><div class="icon">👤</div>お客様情報</div>
+      <!-- ハニーポット（スパムBot対策・人間には見えません） -->
+      <div style="opacity:0; position:absolute; top:0; left:-9999px; height:0; width:0; z-index:-1;" aria-hidden="true"><input type="text" id="hp_website" name="website" tabindex="-1" autocomplete="off" value=""></div>
       <div class="form-group">
         <label class="form-label">お名前 <span class="required">※必須</span></label>
         <input type="text" class="form-input" id="guestName" placeholder="例：吉田 太郎" autocomplete="name">
@@ -612,14 +614,17 @@
   <span style="font-size:0.7rem;">ご不明な点はお電話にてお問い合わせください</span><br>
   <a href="tel:0298874213" data-shop-tel="text" style="font-size:0.88rem; color:var(--accent); font-weight:700; letter-spacing:1px; text-decoration:none;">📞 029-887-4213</a><br>
   <button onclick="showAdminPage()" style="margin-top:10px; background:rgba(255,255,255,0.1); border:1px solid rgba(255,255,255,0.2); color:rgba(255,255,255,0.4); border-radius:20px; padding:4px 14px; font-size:0.68rem; cursor:pointer; font-family:inherit;">🔐 管理</button><br>
-  <span style="font-size:0.6rem; color:rgba(255,255,255,0.2); margin-top:6px; display:inline-block; letter-spacing:0.5px;">v3.65</span>
+  <span style="font-size:0.6rem; color:rgba(255,255,255,0.2); margin-top:6px; display:inline-block; letter-spacing:0.5px;">v3.66</span>
 </footer>
 
 <script>
+// ★ ページ表示時刻（スパム判定用）
+window._pageOpenTime = Date.now();
+
 // ============================================================
 // ★ お店設定（ここを変更してください）
 // ============================================================
-// バージョン: v3.65
+// バージョン: v3.66
 // 営業時間設定キャッシュ
 let _timeSlotsCache = {};  // { 'default': [...], '2026-06-01': [...] }
 let _timeSlotsCacheLoaded = false;
@@ -1235,6 +1240,17 @@ async function submitReservation() {
   btn.disabled = true;
   loading.style.display = "block";
 
+  // ★ スパムBot・いたずら対策（ハニーポット＆3秒未満の機械的送信をブロック）
+  const _hpVal = (document.getElementById("hp_website") ? document.getElementById("hp_website").value : "").trim();
+  const _loadSec = (window._pageOpenTime ? (Date.now() - window._pageOpenTime) / 1000 : 999);
+  if (_hpVal !== "" || _loadSec < 3) {
+    console.warn("スパム・Bot送信を検知したため記録を破棄しました");
+    loading.style.display = "none";
+    // 相手には成功画面を見せて退散させる（スプレッドシートや端末には一切記録しない）
+    showComplete(document.getElementById("guestName").value.trim() || "お客様", document.getElementById("reserveDate").value);
+    return;
+  }
+
   const name  = document.getElementById("guestName").value.trim();
   const phone = document.getElementById("guestPhone").value.trim();
   const date  = document.getElementById("reserveDate").value;
@@ -1314,7 +1330,7 @@ function showComplete(name, date, code) {
 // ============================================================
 let cancelTargetIndex = -1;
 
-// ★v3.65: キャンセル送信内容。予約番号があれば「予約番号＋電話番号」で本人のみ照合
+// ★v3.66: キャンセル送信内容。予約番号があれば「予約番号＋電話番号」で本人のみ照合
 function buildCancelParams(r) {
   if (r.code) return new URLSearchParams({ action: "cancelByCode", code: r.code, phone: r.phone || "" });
   return new URLSearchParams({ action: "cancel", name: r.name, phone: r.phone, date: r.date, time: r.time });
@@ -1329,7 +1345,7 @@ function doCancelReservation() {
     localStorage.setItem("yoshida_reservations", JSON.stringify(list));
     // ★ GASにキャンセルを通知（スプレッドシートにも反映）
     if (SHOP_CONFIG.gasUrl) {
-      const params = buildCancelParams(r); // ★v3.65: 予約番号＋電話番号で照合
+      const params = buildCancelParams(r); // ★v3.66: 予約番号＋電話番号で照合
       fetch(SHOP_CONFIG.gasUrl, { method: "POST", body: params }).catch(e => console.warn("GASキャンセル通知エラー:", e));
     }
   }
@@ -1947,7 +1963,7 @@ function executeCancelByPhone() {
   localStorage.setItem("yoshida_reservations", JSON.stringify(list));
   // ★ GASにキャンセルを通知（スプレッドシートにも反映）
   if (SHOP_CONFIG.gasUrl) {
-    const params = buildCancelParams(r); // ★v3.65: 予約番号＋電話番号で照合
+    const params = buildCancelParams(r); // ★v3.66: 予約番号＋電話番号で照合
     fetch(SHOP_CONFIG.gasUrl, { method: "POST", body: params }).catch(e => console.warn("GASキャンセル通知エラー:", e));
   }
   document.getElementById("cancelConfirmOverlay").style.display = "none";
