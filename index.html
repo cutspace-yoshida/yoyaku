@@ -1884,12 +1884,12 @@ function searchByPhone() {
     .map((r, i) => ({ r, i }))
     .filter(({ r }) => r._mine && normPhone(r.phone) === normPhone(phone) && r.status !== "キャンセル" && r.status !== "受付済み");
 
-  if (matched.length === 0) {
-    result.innerHTML = '<div style="background:#f8f9fa; border:1px solid #ddd; border-radius:10px; padding:14px; font-size:0.85rem; color:#888; text-align:center;">></div>';
+      if (matched.length === 0) {
+    result.innerHTML = '<div style="background:#f8f9fa; border:1px solid #ddd; border-radius:10px; padding:14px; font-size:0.85rem; color:#666; text-align:center;">予約が見つかりません<br><span style="font-size:0.75rem;">電話番号をご確認いただくか、<br>機種変更・履歴消去等でお困りの際はお電話ください<br><a href="tel:0298874213" style="color:var(--primary); font-weight:700; text-decoration:none; display:inline-block; margin-top:4px;">📞 029-887-4213</a></span></div>';
     return;
   }
 
-  let html = '<div style="font-size:0.8rem; color:#555; margin-bottom:8px; font-weight:700;">予約が見つかりません<br><span style="font-size:0.75rem; color:#666;">電話番号をご確認いただくか、<br>機種変更・履歴消去等でお困りの際はお電話ください<br><a href="tel:0298874213" style="color:var(--primary); font-weight:700; text-decoration:none; display:inline-block; margin-top:4px;">📞 029-887-4213</a></span></div>';
+  let html = '<div style="font-size:0.8rem; color:#555; margin-bottom:8px; font-weight:700;">予約が見つかりました（' + matched.length + '件）</div>';
   matched.forEach(({ r, i }) => {
     const dateObj = new Date(r.date + "T00:00:00");
     const dow = ["日","月","火","水","木","金","土"][dateObj.getDay()];
