@@ -612,14 +612,14 @@
   <span style="font-size:0.7rem;">ご不明な点はお電話にてお問い合わせください</span><br>
   <a href="tel:0298874213" data-shop-tel="text" style="font-size:0.88rem; color:var(--accent); font-weight:700; letter-spacing:1px; text-decoration:none;">📞 029-887-4213</a><br>
   <button onclick="showAdminPage()" style="margin-top:10px; background:rgba(255,255,255,0.1); border:1px solid rgba(255,255,255,0.2); color:rgba(255,255,255,0.4); border-radius:20px; padding:4px 14px; font-size:0.68rem; cursor:pointer; font-family:inherit;">🔐 管理</button><br>
-  <span style="font-size:0.6rem; color:rgba(255,255,255,0.2); margin-top:6px; display:inline-block; letter-spacing:0.5px;">v3.64</span>
+  <span style="font-size:0.6rem; color:rgba(255,255,255,0.2); margin-top:6px; display:inline-block; letter-spacing:0.5px;">v3.65</span>
 </footer>
 
 <script>
 // ============================================================
 // ★ お店設定（ここを変更してください）
 // ============================================================
-// バージョン: v3.64
+// バージョン: v3.65
 // 営業時間設定キャッシュ
 let _timeSlotsCache = {};  // { 'default': [...], '2026-06-01': [...] }
 let _timeSlotsCacheLoaded = false;
@@ -1314,7 +1314,7 @@ function showComplete(name, date, code) {
 // ============================================================
 let cancelTargetIndex = -1;
 
-// ★v3.64: キャンセル送信内容。予約番号があれば「予約番号＋電話番号」で本人のみ照合
+// ★v3.65: キャンセル送信内容。予約番号があれば「予約番号＋電話番号」で本人のみ照合
 function buildCancelParams(r) {
   if (r.code) return new URLSearchParams({ action: "cancelByCode", code: r.code, phone: r.phone || "" });
   return new URLSearchParams({ action: "cancel", name: r.name, phone: r.phone, date: r.date, time: r.time });
@@ -1329,7 +1329,7 @@ function doCancelReservation() {
     localStorage.setItem("yoshida_reservations", JSON.stringify(list));
     // ★ GASにキャンセルを通知（スプレッドシートにも反映）
     if (SHOP_CONFIG.gasUrl) {
-      const params = buildCancelParams(r); // ★v3.64: 予約番号＋電話番号で照合
+      const params = buildCancelParams(r); // ★v3.65: 予約番号＋電話番号で照合
       fetch(SHOP_CONFIG.gasUrl, { method: "POST", body: params }).catch(e => console.warn("GASキャンセル通知エラー:", e));
     }
   }
@@ -1885,11 +1885,11 @@ function searchByPhone() {
     .filter(({ r }) => r._mine && normPhone(r.phone) === normPhone(phone) && r.status !== "キャンセル" && r.status !== "受付済み");
 
   if (matched.length === 0) {
-    result.innerHTML = '<div style="background:#f8f9fa; border:1px solid #ddd; border-radius:10px; padding:14px; font-size:0.85rem; color:#888; text-align:center;">予約が見つかりません<br><span style="font-size:0.75rem;">電話番号をご確認ください</span></div>';
+    result.innerHTML = '<div style="background:#f8f9fa; border:1px solid #ddd; border-radius:10px; padding:14px; font-size:0.85rem; color:#888; text-align:center;">></div>';
     return;
   }
 
-  let html = '<div style="font-size:0.8rem; color:#555; margin-bottom:8px; font-weight:700;">予約が見つかりました（' + matched.length + '件）</div>';
+  let html = '<div style="font-size:0.8rem; color:#555; margin-bottom:8px; font-weight:700;">予約が見つかりません<br><span style="font-size:0.75rem; color:#666;">電話番号をご確認いただくか、<br>機種変更・履歴消去等でお困りの際はお電話ください<br><a href="tel:0298874213" style="color:var(--primary); font-weight:700; text-decoration:none; display:inline-block; margin-top:4px;">📞 029-887-4213</a></span></div>';
   matched.forEach(({ r, i }) => {
     const dateObj = new Date(r.date + "T00:00:00");
     const dow = ["日","月","火","水","木","金","土"][dateObj.getDay()];
@@ -1947,7 +1947,7 @@ function executeCancelByPhone() {
   localStorage.setItem("yoshida_reservations", JSON.stringify(list));
   // ★ GASにキャンセルを通知（スプレッドシートにも反映）
   if (SHOP_CONFIG.gasUrl) {
-    const params = buildCancelParams(r); // ★v3.64: 予約番号＋電話番号で照合
+    const params = buildCancelParams(r); // ★v3.65: 予約番号＋電話番号で照合
     fetch(SHOP_CONFIG.gasUrl, { method: "POST", body: params }).catch(e => console.warn("GASキャンセル通知エラー:", e));
   }
   document.getElementById("cancelConfirmOverlay").style.display = "none";
