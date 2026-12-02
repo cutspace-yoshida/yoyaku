@@ -360,7 +360,7 @@
           <div class="legend-item"><div class="legend-dot selected"></div>選択中</div>
           <div class="legend-item"><div class="legend-dot viewonly"></div>閲覧のみ</div>
         </div>
-      </div>
+      <div style="font-size:0.78rem; color:#666; margin-top:6px;">ℹ️ 表示のお時間は【ご来店・施術開始のお時間】です</div>
     </div>
 
   </div>
@@ -519,6 +519,7 @@
           <div class="legend-item"><div class="legend-dot selected"></div>選択中</div>
           <div class="legend-item"><div class="legend-dot viewonly"></div>閲覧のみ</div>
         </div>
+        <div style="font-size:0.78rem; color:#666; margin-top:6px;">ℹ️ 表示のお時間は【ご来店・施術開始のお時間】です</div>        
         <div class="error-msg" id="err-time">時間を選択してください</div>
       </div>
     </div>
@@ -931,7 +932,7 @@ function generateTimeSlots(dateStr, targetId) {
     }
 
     if (status === "ok") {
-      el.textContent = timeStr;
+      el.textContent = timeStr + "〜";
       if (isPreview) {
         // プレビューモード：選択時刻を記憶（フォームへの引き継ぎ用）
         el.onclick = () => {
@@ -971,16 +972,16 @@ function generateTimeSlots(dateStr, targetId) {
         };
       }
     } else if (status === "booked") {
-      el.textContent = timeStr;
+      el.textContent = timeStr + "〜";
       el.classList.add("booked");
     } else if (status === "blocked") {
-      el.textContent = timeStr;
+      el.textContent = timeStr + "〜";
       el.classList.add("blocked");
     } else if (status === "past") {
-      el.textContent = timeStr;
+      el.textContent = timeStr + "〜";
       el.classList.add("past-view");
     } else {
-      el.textContent = timeStr;
+      el.textContent = timeStr + "〜";
       el.classList.add("closed");
     }
 
