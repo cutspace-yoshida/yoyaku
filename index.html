@@ -631,7 +631,7 @@
   <span style="font-size:0.7rem;">ご不明な点はお電話にてお問い合わせください</span><br>
   <a href="tel:0298874213" data-shop-tel="text" style="font-size:0.88rem; color:var(--accent); font-weight:700; letter-spacing:1px; text-decoration:none;">📞 029-887-4213</a><br>
   <button onclick="showAdminPage()" style="margin-top:10px; background:rgba(255,255,255,0.1); border:1px solid rgba(255,255,255,0.2); color:rgba(255,255,255,0.4); border-radius:20px; padding:4px 14px; font-size:0.68rem; cursor:pointer; font-family:inherit;">🔐 管理</button><br>
-  <span style="font-size:0.6rem; color:rgba(255,255,255,0.2); margin-top:6px; display:inline-block; letter-spacing:0.5px;">v3.69</span>
+  <span style="font-size:0.6rem; color:rgba(255,255,255,0.2); margin-top:6px; display:inline-block; letter-spacing:0.5px;">v3.70</span>
 </footer>
 
 <script>
@@ -641,7 +641,7 @@ window._pageOpenTime = Date.now();
 // ============================================================
 // ★ お店設定（ここを変更してください）
 // ============================================================
-// バージョン: v3.69
+// バージョン: v3.70
 // 営業時間設定キャッシュ
 let _timeSlotsCache = {};  // { 'default': [...], '2026-06-01': [...] }
 let _timeSlotsCacheLoaded = false;
@@ -666,7 +666,7 @@ const SHOP_CONFIG = {
   slotMinutes:  30,    // スロット単位（分）
   serviceMins:  60,    // 施術時間（分）→ この間ブロック
   // ★ Googleスプレッドシート GAS URL（後でセット）
-  gasUrl: "https://script.google.com/macros/s/AKfycbxDydHuPRed66zp-LmBhTFNYZ8LLKlEYPcjZHxFDuRda0-_tG5D18U8CHs5UsGETpsUQA/exec",
+  gasUrl: "https://script.google.com/macros/s/AKfycbyrx0b8k4sgzf2Spf6CwcJdTZSIY9AWkW_YdRCPyil2RPrcxRyGqxybLS1pEt3hk_oTaw/exec",
   // ★v3.61: カテゴリ別メニュー（層1〜2のタイル）。管理システムの「⚙️店舗設定」から編集可能
   menuCategories: [
     { key: 'cut', icon: '✂', name: 'カット系', items: [
@@ -684,7 +684,7 @@ const SHOP_CONFIG = {
     { key: 'face', icon: '🪒', name: '顔そり', items: [
       { name: '顔そり', icon: '🪒', priceLabel: '¥2,500', desc: '顔そりのみ' }
     ]},
-    // ★v3.69: 子ども・学生メニュー（管理システムの料金表と同じ定価）
+    // ★v3.70: 子ども・学生メニュー（管理システムの料金表と同じ定価）
     { key: 'kids', icon: '👦', name: '子ども・学生', items: [
       { name: '幼児',   icon: '🧒', priceLabel: '¥2,500', desc: 'お子様カット＋仕上げ（※シャンプー・お顔そりサービス。怖がるお子様は無理をせず安全優先で仕上げます）' },
       { name: '小学生', icon: '🎒', priceLabel: '¥2,500', desc: 'お子様カット＋仕上げ（※シャンプー・お顔そりサービス。怖がるお子様は無理をせず安全優先で仕上げます）' },
@@ -756,21 +756,80 @@ document.addEventListener('DOMContentLoaded', applyShopConfig);
 // ============================================================
 // 定休日判定（毎週火曜 ＋ 第2・第3月曜）
 // ============================================================
-function isClosedDay(dateStr) {
-  const d = new Date(dateStr);
-  const dow = d.getDay(); // 0=日,1=月,2=火...
-
-  // 毎週定休日チェック（火曜）
-  if (SHOP_CONFIG.weeklyClosedDays.includes(dow)) return true;
-
-  // 月曜の場合：第N月曜かチェック
-  if (dow === 1) {
-    const day = d.getDate();
-    const nthMonday = Math.ceil(day / 7); // 1〜5
-    if (SHOP_CONFIG.monthlyClosedMondays.includes(nthMonday)) return true;
+// BEGIN RESERVATION_LINK_HELPERS
+function parseLinkedCalendar(data) {
+  if (!data || data.status !== 'ok' || !data.days || typeof data.days !== 'object' || Array.isArray(data.days)) throw new Error('calendar');
+  const out = {};
+  for (const [date, item] of Object.entries(data.days)) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !item || typeof item !== 'object') throw new Error('calendar');
+    const d = new Date(date + 'T00:00:00Z');
+    if (isNaN(d.getTime()) || d.toISOString().slice(0,10) !== date) throw new Error('date');
+    if (item.status && !['open','closed'].includes(item.status)) throw new Error('status');
+    out[date] = {status: item.status || '', event: String(item.event || '').slice(0,12)};
   }
+  return out;
+}
+function parseLinkedDurations(data) {
+  if (!data || data.status !== 'ok' || !data.durations || typeof data.durations !== 'object' || Array.isArray(data.durations)) throw new Error('durations');
+  const out = {};
+  for (const [menu, minutes] of Object.entries(data.durations)) {
+    if (!menu || !Number.isInteger(minutes) || minutes < 30 || minutes > 240 || minutes % 30) throw new Error('minutes');
+    out[menu] = minutes;
+  }
+  return out;
+}
+function linkedMenuSlots(menu, durations, defaults) {
+  const name = menu === 'アイロンパーマ' ? 'パンチパーマ' : menu;
+  return Object.prototype.hasOwnProperty.call(durations, name) ? durations[name] / 30 : (defaults[name] || 2);
+}
+function linkedDayClosed(date, days, weekly, mondays, localClosed) {
+  if (days[date] && days[date].status === 'closed') return true;
+  if (days[date] && days[date].status === 'open') return false;
+  if (localClosed.includes(date)) return true;
+  const d = new Date(date + 'T00:00:00');
+  return weekly.includes(d.getDay()) || (d.getDay() === 1 && mondays.includes(Math.ceil(d.getDate()/7)));
+}
+function linkedBookingConflict(date, time, menu, reservations, durations, defaults) {
+  const toMin = t => Number(t.split(':')[0])*60 + Number(t.split(':')[1]);
+  const start = toMin(time), end = start + linkedMenuSlots(menu,durations,defaults)*30;
+  return reservations.some(r => r.date === date && r.status !== 'キャンセル' && start < toMin(r.time) + linkedMenuSlots(r.menu,durations,defaults)*30 && toMin(r.time) < end);
+}
+// END RESERVATION_LINK_HELPERS
+let linkedCalendar = {}, linkedDurations = {}, linkedReady = false;
+let linkedRequest = null;
+async function fetchLinkedSettings() {
+  if (linkedRequest) return linkedRequest;
+  linkedRequest = (async () => {
+    try {
+      const read = async action => {
+        const res = await fetch(SHOP_CONFIG.gasUrl + '?action=' + action, {cache:'no-store', signal:AbortSignal.timeout(10000)});
+        if (!res.ok) throw new Error('通信');
+        return res.json();
+      };
+      const [calendar, durations] = await Promise.all([read('getCalendar'), read('getMenuDurations')]);
+      const days = parseLinkedCalendar(calendar), mins = parseLinkedDurations(durations);
+      linkedCalendar = days; linkedDurations = mins; linkedReady = true;
+      return true;
+    } catch (e) { linkedReady = false; return false; }
+    finally { linkedRequest = null; }
+  })();
+  return linkedRequest;
+}
+function getMenuSlots(menu) { return linkedMenuSlots(menu, linkedDurations, MENU_SLOTS); }
+function localClosedDates() {
+  try { const dates = JSON.parse(localStorage.getItem('tempClosedDates') || '[]'); return Array.isArray(dates) ? dates : []; } catch(e) { return []; }
+}
+function linkedNotice(container, date) {
+  const notice = document.createElement('div');
+  notice.style.cssText = 'color:#c0392b;font-size:0.85rem;padding:10px 0;font-weight:700;grid-column:1/-1';
+  notice.textContent = !linkedReady ? '営業日・施術時間を確認できません。再読み込みするか、お電話でお問い合わせください。' :
+    ((linkedCalendar[date]?.status === 'closed' || localClosedDates().includes(date)) ? '🚫 臨時休業のため予約できません' : '⚠️ 定休日のため予約できません');
+  if (linkedReady && linkedCalendar[date]?.event) notice.textContent += '（' + linkedCalendar[date].event + '）';
+  container.replaceChildren(notice);
+}
 
-  return false;
+function isClosedDay(dateStr) {
+  return linkedDayClosed(dateStr, linkedCalendar, SHOP_CONFIG.weeklyClosedDays, SHOP_CONFIG.monthlyClosedMondays, localClosedDates());
 }
 
 // 定休日の説明文を生成
@@ -801,9 +860,9 @@ const MENU_SLOTS = {
   'カットセット':       2,   // 60分（2枠）
   '丸刈りセット':       2,   // 60分（2枠）
   '高校生':             2,   // 60分（2枠）
-  '幼児':               2,   // 60分（2枠）★v3.69
-  '小学生':             2,   // 60分（2枠）★v3.69
-  '中学生':             2,   // 60分（2枠）★v3.69
+  '幼児':               2,   // 60分（2枠）★v3.70
+  '小学生':             2,   // 60分（2枠）★v3.70
+  '中学生':             2,   // 60分（2枠）★v3.70
   'カットのみ':         2,   // 60分（2枠）
   '丸刈りのみ':         1,   // 30分（1枠）
   'パーマ':             5,   // 150分（5枠）
@@ -821,7 +880,7 @@ const MENU_SLOTS = {
 // 現在選択中のメニューの施術枠数を返す（未選択時は最大7枠）
 function getServiceSlots() {
   if (!selectedMenu) return 2; // 未選択時は標準2枠
-  return MENU_SLOTS[selectedMenu] || 2;
+  return getMenuSlots(selectedMenu);
 }
 
 let selectedMenu = "";
@@ -865,21 +924,7 @@ function generateTimeSlots(dateStr, targetId) {
 
   const { openHour, closeHour, lastBookHour, lastBookMin, slotMinutes, serviceMins } = SHOP_CONFIG;
 
-  // 臨時休業チェック
-  const tempDates = JSON.parse(localStorage.getItem("tempClosedDates") || "[]");
-  if (tempDates.includes(dateStr)) {
-    container.innerHTML = '<div style="background:#fdecea;border:1px solid #f1948a;border-radius:10px;padding:14px;text-align:center;">' +
-      '<div style="font-size:1.2rem;margin-bottom:6px;">🚫</div>' +
-      '<div style="font-weight:900;color:#c0392b;font-size:0.95rem;margin-bottom:4px;">臨時休業のお知らせ</div>' +
-      '<div style="font-size:0.82rem;color:#555;">都合によりお休みさせていただきます。<br>ご不便をおかけして申し訳ございません。<br>別の日程でのご予約をお願いいたします。</div>' +
-      '</div>';
-    return;
-  }
-  // 定休日チェック
-  if (dateStr && isClosedDay(dateStr)) {
-    container.innerHTML = '<div style="color:#c0392b; font-size:0.85rem; padding:10px 0; font-weight:700;">⚠️ 定休日のため予約できません</div>';
-    return;
-  }
+  if (!linkedReady || (dateStr && isClosedDay(dateStr))) { linkedNotice(container, dateStr); return; }
 
   // 予約済みスロット取得
   const reservations = getReservations().filter(r => r.date === dateStr && r.status !== "キャンセル");
@@ -890,7 +935,7 @@ function generateTimeSlots(dateStr, targetId) {
   const blockedTimes = new Set();
   reservations.forEach(r => {
     const bt = r.time;
-    const menuSlots = MENU_SLOTS[r.menu] || 2;
+    const menuSlots = getMenuSlots(r.menu);
     const [bh, bm] = bt.split(":").map(Number);
     let t = bh * 60 + bm + slotMinutes;
     const endBlock = bh * 60 + bm + menuSlots * slotMinutes;
@@ -954,6 +999,7 @@ function generateTimeSlots(dateStr, targetId) {
       status = "past";
     }
 
+    if (status === "ok" && linkedBookingConflict(dateStr,timeStr,isPreview ? '' : selectedMenu,reservations,linkedDurations,MENU_SLOTS)) status = 'blocked';
     if (status === "ok") {
       el.textContent = timeStr + "〜";
       if (isPreview) {
@@ -1035,10 +1081,11 @@ function onDateChange() {
 
   if (!dateVal) return;
 
-  if (isClosedDay(dateVal)) {
+  if (!linkedReady || isClosedDay(dateVal)) {
     warning.style.display = "block";
     document.getElementById("timeSlots").innerHTML =
-      '<div style="color:#c0392b; font-size:0.85rem; padding:10px 0; font-weight:700;">⚠️ 定休日のため予約できません</div>';
+      '';
+    generateTimeSlots(dateVal);
     return;
   }
   warning.style.display = "none";
@@ -1075,7 +1122,7 @@ function selectTime(el, timeStr) {
     const previewMins = sh * 60 + sm + slotMinutes * i;
     const ph = String(Math.floor(previewMins / 60)).padStart(2, "0");
     const pm = String(previewMins % 60).padStart(2, "0");
-    const previewSlot = document.querySelector(`.time-slot[data-time="${ph}:${pm}"]`);
+    const previewSlot = document.querySelector(`#timeSlots .time-slot[data-time="${ph}:${pm}"]`);
     if (previewSlot) {
       previewSlot.classList.add("selected-next");
       previewSlot.dataset.preview = "1";
@@ -1172,7 +1219,12 @@ function backToMenuStep1() {
 // ============================================================
 // 確認画面へ
 // ============================================================
-function goToConfirm() {
+async function goToConfirm() {
+  if (!await fetchLinkedSettings()) { alert('営業日・施術時間を確認できません。再読み込みするかお電話でお問い合わせください。'); return; }
+  const checkDate = document.getElementById('reserveDate').value;
+  if (selectedTime && linkedBookingConflict(checkDate,selectedTime,selectedMenu,getReservations(),linkedDurations,MENU_SLOTS)) {
+    alert('施術時間内に別の予約があります。時間を選び直してください。'); selectedTime = ''; generateTimeSlots(checkDate); return;
+  }
   let valid = true;
   const name  = document.getElementById("guestName").value.trim();
   const phone = document.getElementById("guestPhone").value.trim();
@@ -1208,7 +1260,7 @@ function goToConfirm() {
   if (date) {
     if (isClosedDay(date)) {
       const errDate = document.getElementById("err-date");
-      errDate.textContent = "定休日は予約できません";
+      errDate.textContent = "休業日は予約できません";
       errDate.style.display = "block";
       valid = false;
     }
@@ -1285,6 +1337,10 @@ async function submitReservation() {
   if (date === _todayStr && !isTodayBookable()) {
     alert("当日のご予約はお電話にてお承りしております。\n📞 " + SHOP_CONFIG.phone + "\nお気軽にご連絡ください。");
     return;
+  }
+  if (!await fetchLinkedSettings() || isClosedDay(date) || !selectedTime || linkedBookingConflict(date,selectedTime,selectedMenu,getReservations(),linkedDurations,MENU_SLOTS)) {
+    alert('営業日・施術時間を確認できないか、選択した枠が利用できません。日付と時間を選び直してください。');
+    btn.disabled = false; loading.style.display = 'none'; goBack(); return;
   }
   const note  = document.getElementById("guestNote").value.trim();
   const submittedAt = new Date().toLocaleString("ja-JP");
@@ -1762,13 +1818,14 @@ function adminRenderSlots() {
   if (info) info.textContent = "";
   container.innerHTML = "";
   if (!dateVal) return;
+  if (!linkedReady || isClosedDay(dateVal)) { linkedNotice(container,dateVal); return; }
 
-  const slots = MENU_SLOTS[menu] || 2;
+  const slots = getMenuSlots(menu);
   const reservations = getReservations().filter(r => r.date === dateVal && r.status !== "キャンセル");
   const bookedTimes = new Set(reservations.map(r => r.time));
   const blockedTimes = new Set();
   reservations.forEach(r => {
-    const ms = MENU_SLOTS[r.menu] || 2;
+    const ms = getMenuSlots(r.menu);
     const [bh, bm] = r.time.split(":").map(Number);
     let t = bh * 60 + bm + 30;
     const end = bh * 60 + bm + ms * 30;
@@ -2024,6 +2081,9 @@ function normalizeTime(t) {
 }
 
 function syncReservationsFromGAS(callback) {
+  fetchLinkedSettings().then(() => syncReservationsOnly(callback));
+}
+function syncReservationsOnly(callback) {
   // ★v3.62: 他のお客様の氏名・電話を受け取らない公開用API(getAvailability)に変更
   //   この端末で本人が申し込んだ予約(_mine)だけ残し、それ以外は日時と状態だけ保持する
   let local = [];
@@ -2118,10 +2178,11 @@ function onPreviewDateChange() {
   previewSelectedTime = "";
   if (!dateVal) return;
   const warn = document.getElementById("previewDayWarning");
-  if (isClosedDay(dateVal)) {
+  if (!linkedReady || isClosedDay(dateVal)) {
     warn.style.display = "block";
     document.getElementById("previewTimeSlots").innerHTML =
-      '<div style="color:#c0392b;font-size:0.85rem;padding:10px 0;font-weight:700;">⚠️ 定休日のため予約できません</div>';
+      '';
+    generateTimeSlots(dateVal, 'previewTimeSlots');
     return;
   }
   warn.style.display = "none";
@@ -2312,7 +2373,8 @@ function goNewFlow() {
   document.getElementById("formSection").style.display  = "block";
 }
 
-window.onload = function() {
+window.onload = async function() {
+  await fetchLinkedSettings();
   // ── 入口画面のみ表示、既存フローは初期非表示（v3.50）──
   startEntryClock();
   document.getElementById("stepsBar").style.display      = "none";
