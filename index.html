@@ -387,9 +387,9 @@
 
     <div class="notice">
       <strong>⚠️ ご予約の前にお読みください</strong>
-      ・定休日（毎週火曜日・第2・第3月曜日）および営業時間外はご予約いただけません<br>
+      ・定休日（毎週火曜日・第2・第3月曜日）および営業時間外はご予約いただけません（臨時営業・臨時休業あり）<br>
       ・当日キャンセルはお電話にてご連絡ください<br>
-      ・ご予約は1時間ごとのご案内となります<br>
+      ・ご予約枠はメニュー内容に応じたお時間でご案内しております<br>
       ・ご不明な点はお電話にてお問い合わせください<br>
       ・<span style="font-weight:bold;">前日までのキャンセル</span>は、このページ下部の「ご予約のキャンセル」より、ご予約時にご入力いただいた<span style="font-weight:bold;">電話番号で検索</span>してお手続きいただけます
     </div>
@@ -519,7 +519,7 @@
       </div>
       <div class="form-group" style="margin-bottom:0;">
         <label class="form-label">ご希望時間 <span class="required">※必須</span>
-          <span style="font-size:0.68rem; color:var(--muted); font-weight:400; margin-left:6px;">（カットセットの施術は約1時間です）</span>
+          <span style="font-size:0.68rem; color:var(--muted); font-weight:400; margin-left:6px;">（施術時間はメニューにより異なります）</span>
         </label>
         <div style="margin-bottom:10px; background:#fff8e8; border:1px solid #f0c060; border-radius:10px; padding:11px 14px; font-size:0.8rem; color:#7a5a00; line-height:1.8;">
           <strong style="display:block; margin-bottom:4px;">📅 ネット予約は「翌日以降」のみ受け付けております</strong>
@@ -749,7 +749,7 @@ function applyShopConfig() {
   if (closedLabelEl) closedLabelEl.textContent = '📅 定休日：' + [weeklyLabel, mondayLabel].filter(Boolean).join('・');
 
   const hoursEl = document.getElementById('businessHoursLabel');
-  if (hoursEl) hoursEl.textContent = `🕐 ${SHOP_CONFIG.openHour}:00 〜 ${SHOP_CONFIG.closeHour}:00`;
+  if (hoursEl) hoursEl.textContent = '🕐 水〜金 8:00〜18:00 ／ 土〜月 8:00〜17:00';
 }
 document.addEventListener('DOMContentLoaded', applyShopConfig);
 
